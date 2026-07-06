@@ -1,0 +1,53 @@
+{
+    "status": "FAIL",
+    "actualFinalLatentSha256": "87a9e4c0f28d82ddb0a90f8d30fd4b279a8b8fcb1c120728d5684f5e6765b0af",
+    "finalLatentCosine": 0.9966900020176286,
+    "finalLatentMaxAbsError": 0.5352120865136385,
+    "steps": [
+        {
+            "step": 0,
+            "stageMs": {
+                "x_embedder": 32,
+                "blocks5": 3236,
+                "singles0_19": 11037,
+                "norm_proj": 35
+            },
+            "noisePredSha256": "87b8f094bd40b711e8afbd92c6319a9963c07fa2a05e7d1e8c4d30d97f48b2b5",
+            "latentAfterSha256": "05f26621da651908b65832051551faf782b8f0e32f9d30c1151906a4de474fe3"
+        },
+        {
+            "step": 1,
+            "stageMs": {
+                "x_embedder": 33,
+                "blocks5": 1919,
+                "singles0_19": 6623,
+                "norm_proj": 104
+            },
+            "noisePredSha256": "5285a700c77efe705d7757cf8823872345701a33fe176a9584fc48db29244351",
+            "latentAfterSha256": "2ae4df50c9118328e28cf71f0925b8b8150490b3292c12d589320bd0d6f0b009"
+        },
+        {
+            "step": 2,
+            "stageMs": {
+                "x_embedder": 105,
+                "blocks5": 2430,
+                "singles0_19": 7505,
+                "norm_proj": 133
+            },
+            "noisePredSha256": "b612004d061e6d7ed95c46ec629d4bab305e24d7401f4877dd4a07214a984264",
+            "latentAfterSha256": "f0de9c8053c754ac9e7d54c51ccb09b1cca98d8b64af9887dd73d5f32d6fea6d"
+        },
+        {
+            "step": 3,
+            "stageMs": {
+                "x_embedder": 154,
+                "blocks5": 2424,
+                "singles0_19": 7457,
+                "norm_proj": 136
+            },
+            "noisePredSha256": "b9b17804a79a49bcc83a6ed9a7cba2347d5c94c89fae096e75c1e362ae8e8757",
+            "latentAfterSha256": "87a9e4c0f28d82ddb0a90f8d30fd4b279a8b8fcb1c120728d5684f5e6765b0af"
+        }
+    ],
+    "outputPath": "/data/user/0/com.kgonia.imagegeneration/files/outputs/dit_mode_a_final_latent_fp32.raw"
+}

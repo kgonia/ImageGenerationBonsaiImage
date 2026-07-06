@@ -1,0 +1,26 @@
+Failed to load /home/krz/PycharmProjects/executorch-bonsai/.venv/lib/python3.12/site-packages/torchao/_C_mxfp8.cpython-310-x86_64-linux-gnu.so: Could not load this library: /home/krz/PycharmProjects/executorch-bonsai/.venv/lib/python3.12/site-packages/torchao/_C_mxfp8.cpython-310-x86_64-linux-gnu.so
+Failed to load /home/krz/PycharmProjects/executorch-bonsai/.venv/lib/python3.12/site-packages/torchao/_C_cutlass_90a.abi3.so: Could not load this library: /home/krz/PycharmProjects/executorch-bonsai/.venv/lib/python3.12/site-packages/torchao/_C_cutlass_90a.abi3.so
+W0706 15:57:16.377000 15459 .venv/lib/python3.12/site-packages/torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+[cpuinfo_utils.cpp:71] Reading file /sys/devices/soc0/image_version
+[cpuinfo_utils.cpp:87] Failed to open midr file /sys/devices/soc0/image_version
+[cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu0/regs/identification/midr_el1
+[cpuinfo_utils.cpp:109] Failed to open midr file /sys/devices/system/cpu/cpu0/regs/identification/midr_el1
+[cpuinfo_utils.cpp:125] CPU info and manual query on # of cpus dont match.
+PTE_DECODED /tmp/claude-1000/-home-krz-PycharmProjects-executorch-bonsai/a8c79d5f-7f72-40ff-97ed-75d6968132fb/scratchpad/dit_mode_a_app_decode.png bytes=386868 sha256=2ab973fe0c829d6de76f7d7e37930442523e2c0e5c4744e3e59516ec2a6c2a0c
+$ /home/krz/PycharmProjects/executorch-bonsai/.venv/bin/python track1_compare_images.py --reference /home/krz/PycharmProjects/executorch-bonsai/outputs/vae_gate_track2_latent.png --candidate /tmp/claude-1000/-home-krz-PycharmProjects-executorch-bonsai/a8c79d5f-7f72-40ff-97ed-75d6968132fb/scratchpad/dit_mode_a_app_decode.png
+reference: /home/krz/PycharmProjects/executorch-bonsai/outputs/vae_gate_track2_latent.png shape=(512, 512, 3) sha256=75e220373f8c41db07009257c5d5eb2bb364bde24ad60a8ef3cef0a2d264c708
+candidate: /tmp/claude-1000/-home-krz-PycharmProjects-executorch-bonsai/a8c79d5f-7f72-40ff-97ed-75d6968132fb/scratchpad/dit_mode_a_app_decode.png shape=(512, 512, 3) sha256=2ab973fe0c829d6de76f7d7e37930442523e2c0e5c4744e3e59516ec2a6c2a0c
+psnr_db=40.374 (tripwire >= 20.0)
+global_ssim_luma=0.9992 (tripwire >= 0.9; precedent metric, Bucket1 accepted 0.9493)
+windowed_ssim_luma_11=0.9925 (diagnostic only, stricter than precedent)
+STATUS: TRACK1_IMAGE_GATE_TRIPWIRES_PASS psnr=40.374 global_ssim=0.9992 windowed_ssim=0.9925
+NOTE: final verdict requires eyeball confirmation (same subject/composition/rendering).
+$ /home/krz/PycharmProjects/executorch-bonsai/.venv/bin/python track1_compare_images.py --reference /home/krz/CLionProjects/adreno-llms/src/models/bonsai-image/reference_output/reference/final_image.png --candidate /tmp/claude-1000/-home-krz-PycharmProjects-executorch-bonsai/a8c79d5f-7f72-40ff-97ed-75d6968132fb/scratchpad/dit_mode_a_app_decode.png
+reference: /home/krz/CLionProjects/adreno-llms/src/models/bonsai-image/reference_output/reference/final_image.png shape=(512, 512, 3) sha256=91e149cf46b869f798b1d2c6811cdb25f0dfb0c2cc88dd21e97494d3e06a079b
+candidate: /tmp/claude-1000/-home-krz-PycharmProjects-executorch-bonsai/a8c79d5f-7f72-40ff-97ed-75d6968132fb/scratchpad/dit_mode_a_app_decode.png shape=(512, 512, 3) sha256=2ab973fe0c829d6de76f7d7e37930442523e2c0e5c4744e3e59516ec2a6c2a0c
+psnr_db=22.653 (tripwire >= 20.0)
+global_ssim_luma=0.9496 (tripwire >= 0.9; precedent metric, Bucket1 accepted 0.9493)
+windowed_ssim_luma_11=0.8644 (diagnostic only, stricter than precedent)
+STATUS: TRACK1_IMAGE_GATE_TRIPWIRES_PASS psnr=22.653 global_ssim=0.9496 windowed_ssim=0.8644
+NOTE: final verdict requires eyeball confirmation (same subject/composition/rendering).
+STATUS: BONSAI_VAE_PTE_DECODE_TRIPWIRES_PASS final_verdict_requires_eyeball

@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
             "tokens" -> GenerationService.runPhase2Tokens(this)
             "embeds" -> GenerationService.runPhase2Embeds(this)
             "vae" -> GenerationService.runPhase2Vae(this)
+            "dit_a" -> GenerationService.runPhase2DitModeA(this)
         }
         setContent { ImageGenerationTheme { Scaffold(Modifier.fillMaxSize()) { SmokeScreen(Modifier.padding(it)) } } }
     }
@@ -91,6 +92,11 @@ private fun SmokeScreen(modifier: Modifier = Modifier) {
             enabled = state.phase in setOf(GenerationState.Phase.READY, GenerationState.Phase.COMPLETE),
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Run Phase 2 VAE gate") }
+        Button(
+            onClick = { GenerationService.runPhase2DitModeA(context) },
+            enabled = state.phase in setOf(GenerationState.Phase.READY, GenerationState.Phase.COMPLETE),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Run Phase 2 DiT Mode A") }
         Button(
             onClick = { GenerationService.runS2(context) },
             enabled = state.phase in setOf(GenerationState.Phase.READY, GenerationState.Phase.COMPLETE),
