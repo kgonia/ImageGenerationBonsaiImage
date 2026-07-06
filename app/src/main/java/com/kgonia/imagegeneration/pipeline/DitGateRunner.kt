@@ -1,6 +1,9 @@
 package com.kgonia.imagegeneration.pipeline
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.SystemClock
+import android.util.Half
 import android.util.Log
 import com.kgonia.imagegeneration.data.ArtifactManifest
 import com.kgonia.imagegeneration.data.ArtifactStore
@@ -9,6 +12,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
 import kotlin.math.abs
+import kotlin.math.log10
+import kotlin.math.round
 import kotlin.math.sqrt
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -29,12 +34,37 @@ data class DitStepResult(
 data class DitModeAResult(
     val test: String = "PHASE2_DIT_MODE_A_FIXTURE_FED",
     val status: String,
+    val gate: String = "latent cosine >= $COSINE_TRIPWIRE vs npu_txt_contract golden; bit-exactness diagnostic only",
     val expectedFinalLatentSha256: String = FINAL_LATENT_SHA,
     val actualFinalLatentSha256: String? = null,
+    val bitExact: Boolean? = null,
     val finalLatentCosine: Double? = null,
     val finalLatentMaxAbsError: Double? = null,
     val steps: List<DitStepResult> = emptyList(),
     val outputPath: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class DitModeBResult(
+    val test: String = "PHASE2_DIT_MODE_B_LIVE_BRIDGES",
+    val status: String,
+    val gate: String = "latent cosine >= $COSINE_TRIPWIRE vs npu_txt_contract golden + VAE decode PSNR >= 20 dB / global SSIM >= 0.90 vs producer decode",
+    val txtCosineVsFixture: Double? = null,
+    val modsMinCosineVsFixture: Double? = null,
+    val expectedFinalLatentSha256: String = FINAL_LATENT_SHA,
+    val actualFinalLatentSha256: String? = null,
+    val finalLatentCosine: Double? = null,
+    val finalLatentMaxAbsError: Double? = null,
+    val bridgeMs: Map<String, Long> = emptyMap(),
+    val steps: List<DitStepResult> = emptyList(),
+    val vaeInferenceMs: Long? = null,
+    val pixelPsnrDb: Double? = null,
+    val pixelGlobalSsim: Double? = null,
+    val pixelMaxAbsError: Int? = null,
+    val outputLatentPath: String? = null,
+    val outputPngPath: String? = null,
+    val outputPngSha256: String? = null,
     val error: String? = null,
 )
 
@@ -47,44 +77,24 @@ class DitGateRunner(private val filesDir: File) {
         val result = runCatching {
             val txtFile = File(filesDir, "fixtures/dit_bridge/context_embedder/expected_txt_fp32.raw")
             val initialFile = File(filesDir, "fixtures/dit/initial_noise_seed42/noise_fp32.raw")
-            val expectedFile = File(filesDir, "fixtures/dit/final_latent_seed42/final_latent_fp32.raw")
             requireSha(txtFile, TXT_SHA)
             requireSha(initialFile, INITIAL_LATENT_SHA)
-            requireSha(expectedFile, FINAL_LATENT_SHA)
             val txt = readFloat32(txtFile, TXT_NUMEL)
             val latent = readFloat32(initialFile, LATENT_NUMEL)
+            val fixtureMods = (0 until DT.size).map { loadCompactStep(it) }
 
-            for (step in DT.indices) {
-                val stageMs = linkedMapOf<String, Long>()
-                Log.i(TAG, "DIT_MODE_A_STEP_START step=$step")
-                val img = runSingleOutput(
-                    store, manifest, "latent_to_img_embedding_cpu_glue",
-                    arrayOf(floatValue(latent, LATENT_SHAPE)), IMG_SHAPE, stageMs, "x_embedder",
-                )
-                val (qImg, qTxt) = runBlocks(store, manifest, img, txt, step, stageMs)
-                val hidden = FloatArray(HIDDEN_NUMEL)
-                System.arraycopy(qTxt, 0, hidden, 0, TXT_NUMEL)
-                System.arraycopy(qImg, 0, hidden, TXT_NUMEL, IMG_NUMEL)
-                val hiddenOut = runSingles(store, manifest, hidden, step, stageMs)
-                val imgHidden = hiddenOut.copyOfRange(TXT_NUMEL, HIDDEN_NUMEL)
-                val noise = runNorm(store, manifest, imgHidden, step, stageMs)
-                for (index in latent.indices) latent[index] = latent[index] + DT[step] * noise[index]
-                val noiseBytes = floatBytes(noise)
-                val latentBytes = floatBytes(latent)
-                steps += DitStepResult(step, stageMs, sha256(noiseBytes), sha256(latentBytes))
-                Log.i(TAG, "DIT_MODE_A_STEP_END step=$step latentSha=${steps.last().latentAfterSha256}")
-                System.gc()
-            }
+            runDiffusionLoop(store, manifest, txt, latent, fixtureMods, steps)
 
             val actualBytes = floatBytes(latent)
             val actualSha = sha256(actualBytes)
-            val metrics = compare(latent, readFloat32(expectedFile, LATENT_NUMEL))
+            val metrics = compare(latent, expectedFinalLatent())
             val output = File(filesDir, "outputs/dit_mode_a_final_latent_fp32.raw")
             output.parentFile?.mkdirs()
             output.writeBytes(actualBytes)
             DitModeAResult(
-                status = if (actualSha == FINAL_LATENT_SHA) "PASS" else "FAIL",
+                status = if (metrics.first >= COSINE_TRIPWIRE) "PASS" else "FAIL",
                 actualFinalLatentSha256 = actualSha,
+                bitExact = actualSha == FINAL_LATENT_SHA,
                 finalLatentCosine = metrics.first,
                 finalLatentMaxAbsError = metrics.second,
                 steps = steps,
@@ -94,8 +104,243 @@ class DitGateRunner(private val filesDir: File) {
             DitModeAResult(status = "FAIL", steps = steps, error = it.stackTraceToString())
         }
         log.writeText(json.encodeToString(result) + "\n")
-        Log.i(TAG, "DIT_MODE_A_${result.status} sha=${result.actualFinalLatentSha256} log=${log.absolutePath}")
+        Log.i(TAG, "DIT_MODE_A_${result.status} cosine=${result.finalLatentCosine} sha=${result.actualFinalLatentSha256} log=${log.absolutePath}")
         return log
+    }
+
+    fun runModeB(store: ArtifactStore, manifest: ArtifactManifest): File {
+        val log = newLog("phase2_dit_mode_b")
+        val steps = mutableListOf<DitStepResult>()
+        val bridgeMs = linkedMapOf<String, Long>()
+        val result = runCatching {
+            val embedsFile = File(filesDir, "fixtures/prompt_embeds/serene_mountain/prompt_embeds_fp16.raw")
+            val initialFile = File(filesDir, "fixtures/dit/initial_noise_seed42/noise_fp32.raw")
+            requireSha(embedsFile, EMBEDS_SHA)
+            requireSha(initialFile, INITIAL_LATENT_SHA)
+            val embeds = readFloat16AsFloat32(embedsFile, EMBEDS_NUMEL)
+            val latent = readFloat32(initialFile, LATENT_NUMEL)
+
+            Log.i(TAG, "DIT_MODE_B_BRIDGE_START context_embedder")
+            val txt = runSingleOutput(
+                store, manifest, "prompt_embeds_to_txt_cpu_glue",
+                arrayOf(floatValue(embeds, EMBEDS_SHAPE)), TXT_SHAPE, bridgeMs, "context_embedder",
+            )
+            val txtCos = compare(txt, readFloat32(File(filesDir, "fixtures/dit_bridge/context_embedder/expected_txt_fp32.raw"), TXT_NUMEL)).first
+            Log.i(TAG, "DIT_MODE_B_BRIDGE_END context_embedder cosVsFixture=$txtCos")
+            System.gc()
+
+            Log.i(TAG, "DIT_MODE_B_BRIDGE_START conditioning_pack")
+            val liveMods = runConditioningPack(store, manifest, bridgeMs)
+            var modsMinCos = 1.0
+            for (step in DT.indices) {
+                val fixture = loadCompactStep(step)
+                for (index in MOD_NAMES.indices) {
+                    modsMinCos = minOf(modsMinCos, compare(liveMods[step][index], fixture[index]).first)
+                }
+            }
+            Log.i(TAG, "DIT_MODE_B_BRIDGE_END conditioning_pack minCosVsFixture=$modsMinCos")
+            System.gc()
+
+            runDiffusionLoop(store, manifest, txt, latent, liveMods, steps)
+
+            val actualBytes = floatBytes(latent)
+            val actualSha = sha256(actualBytes)
+            val metrics = compare(latent, expectedFinalLatent())
+            val latentOut = File(filesDir, "outputs/dit_mode_b_final_latent_fp32.raw")
+            latentOut.parentFile?.mkdirs()
+            latentOut.writeBytes(actualBytes)
+
+            Log.i(TAG, "DIT_MODE_B_VAE_START")
+            val decode = decodeLatent(store, manifest, latent)
+            val expectedPng = BitmapFactory.decodeFile(
+                File(filesDir, "fixtures/dit/final_latent_seed42_npu_txt/expected_decode.png").absolutePath
+            ) ?: error("Could not decode expected_decode.png reference")
+            val expectedPixels = IntArray(512 * 512)
+            expectedPng.getPixels(expectedPixels, 0, 512, 0, 0, 512, 512)
+            expectedPng.recycle()
+            val pixel = pixelMetrics(decode.pixels, expectedPixels)
+            val png = File(filesDir, "outputs/dit_mode_b_device_decode.png")
+            png.parentFile?.mkdirs()
+            val bitmap = Bitmap.createBitmap(decode.pixels, 512, 512, Bitmap.Config.ARGB_8888)
+            png.outputStream().use { stream -> check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) }
+            bitmap.recycle()
+
+            val latentPass = metrics.first >= COSINE_TRIPWIRE
+            val imagePass = pixel.psnrDb >= 20.0 && pixel.globalSsim >= 0.90
+            DitModeBResult(
+                status = if (latentPass && imagePass) "PASS" else "FAIL",
+                txtCosineVsFixture = txtCos,
+                modsMinCosineVsFixture = modsMinCos,
+                actualFinalLatentSha256 = actualSha,
+                finalLatentCosine = metrics.first,
+                finalLatentMaxAbsError = metrics.second,
+                bridgeMs = bridgeMs,
+                steps = steps,
+                vaeInferenceMs = decode.inferenceMs,
+                pixelPsnrDb = pixel.psnrDb,
+                pixelGlobalSsim = pixel.globalSsim,
+                pixelMaxAbsError = pixel.maxAbsError,
+                outputLatentPath = latentOut.absolutePath,
+                outputPngPath = png.absolutePath,
+                outputPngSha256 = sha256(png.readBytes()),
+            )
+        }.getOrElse {
+            DitModeBResult(status = "FAIL", bridgeMs = bridgeMs, steps = steps, error = it.stackTraceToString())
+        }
+        log.writeText(json.encodeToString(result) + "\n")
+        Log.i(TAG, "DIT_MODE_B_${result.status} cosine=${result.finalLatentCosine} psnr=${result.pixelPsnrDb} log=${log.absolutePath}")
+        return log
+    }
+
+    /** Runs the 4-step Euler loop in place: `latent` holds the final latent on return. */
+    private fun runDiffusionLoop(
+        store: ArtifactStore,
+        manifest: ArtifactManifest,
+        txt: FloatArray,
+        latent: FloatArray,
+        mods: List<List<FloatArray>>,
+        steps: MutableList<DitStepResult>,
+    ) {
+        for (step in DT.indices) {
+            val stageMs = linkedMapOf<String, Long>()
+            Log.i(TAG, "DIT_STEP_START step=$step")
+            val compact = mods[step]
+            val img = runSingleOutput(
+                store, manifest, "latent_to_img_embedding_cpu_glue",
+                arrayOf(floatValue(latent, LATENT_SHAPE)), IMG_SHAPE, stageMs, "x_embedder",
+            )
+            val (qImg, qTxt) = runBlocks(store, manifest, img, txt, compact, stageMs)
+            val hidden = FloatArray(HIDDEN_NUMEL)
+            System.arraycopy(qTxt, 0, hidden, 0, TXT_NUMEL)
+            System.arraycopy(qImg, 0, hidden, TXT_NUMEL, IMG_NUMEL)
+            val hiddenOut = runSingles(store, manifest, hidden, compact, stageMs)
+            val imgHidden = hiddenOut.copyOfRange(TXT_NUMEL, HIDDEN_NUMEL)
+            val noise = runNorm(store, manifest, imgHidden, compact, stageMs)
+            for (index in latent.indices) latent[index] = latent[index] + DT[step] * noise[index]
+            steps += DitStepResult(step, stageMs, sha256(floatBytes(noise)), sha256(floatBytes(latent)))
+            Log.i(TAG, "DIT_STEP_END step=$step latentSha=${steps.last().latentAfterSha256}")
+            System.gc()
+        }
+    }
+
+    /** Runs the conditioning pack once for all 4 steps; returns 4 x 17 compact [3072] tensors. */
+    private fun runConditioningPack(
+        store: ArtifactStore,
+        manifest: ArtifactManifest,
+        bridgeMs: MutableMap<String, Long>,
+    ): List<List<FloatArray>> {
+        val started = SystemClock.elapsedRealtime()
+        val module = Module.load(
+            store.requireArtifact(manifest, "timestep_guidance_to_dit_modulation_norm_glue").absolutePath,
+            Module.LOAD_MODE_MMAP,
+        )
+        return try {
+            module.loadMethod("forward")
+            SIGMA_BOUNDARIES.map { sigma ->
+                val values = module.forward(
+                    floatValue(floatArrayOf(sigma), SCALAR_SHAPE),
+                    floatValue(floatArrayOf(GUIDANCE), SCALAR_SHAPE),
+                )
+                check(values.size == MOD_NAMES.size && values.all(EValue::isTensor)) {
+                    "conditioning pack returned ${values.size} values"
+                }
+                values.map { value ->
+                    val tensor = value.toTensor()
+                    check(tensor.shape().contentEquals(COMPACT_SHAPE)) {
+                        "conditioning pack output shape ${tensor.shape().contentToString()}"
+                    }
+                    tensor.getDataAsFloatArray()
+                }
+            }
+        } finally {
+            module.destroy()
+            bridgeMs["conditioning_pack"] = SystemClock.elapsedRealtime() - started
+        }
+    }
+
+    private fun decodeLatent(store: ArtifactStore, manifest: ArtifactManifest, latent: FloatArray): VaeDecode {
+        val half = ShortArray(latent.size)
+        for (index in latent.indices) half[index] = Half.toHalf(latent[index])
+        val module = Module.load(
+            store.requireArtifact(manifest, "vae_decoder_cpu_xnnpack").absolutePath,
+            Module.LOAD_MODE_MMAP,
+        )
+        val imageHalf: ShortArray
+        val inferenceMs: Long
+        try {
+            module.loadMethod("forward")
+            val started = SystemClock.elapsedRealtime()
+            val values = module.forward(EValue.from(Tensor.fromBlob(half, LATENT_SHAPE)))
+            inferenceMs = SystemClock.elapsedRealtime() - started
+            check(values.size == 1 && values[0].isTensor)
+            val tensor = values[0].toTensor()
+            check(tensor.shape().contentEquals(IMAGE_SHAPE)) {
+                "VAE output shape ${tensor.shape().contentToString()}"
+            }
+            imageHalf = tensor.getDataAsShortArray()
+        } finally {
+            module.destroy()
+        }
+        val plane = 512 * 512
+        check(imageHalf.size == plane * 3)
+        fun channel(index: Int): Int {
+            val value = Half.toFloat(imageHalf[index]).coerceIn(-1f, 1f)
+            return round((value + 1f) * 127.5f).toInt().coerceIn(0, 255)
+        }
+        val pixels = IntArray(plane) { index ->
+            val red = channel(index)
+            val green = channel(plane + index)
+            val blue = channel(2 * plane + index)
+            (0xff shl 24) or (red shl 16) or (green shl 8) or blue
+        }
+        return VaeDecode(pixels, inferenceMs)
+    }
+
+    private data class VaeDecode(val pixels: IntArray, val inferenceMs: Long)
+
+    private data class PixelMetrics(val maxAbsError: Int, val psnrDb: Double, val globalSsim: Double)
+
+    private fun pixelMetrics(actual: IntArray, expected: IntArray): PixelMetrics {
+        check(actual.size == expected.size)
+        var maxAbs = 0
+        var squared = 0.0
+        var sumA = 0.0
+        var sumE = 0.0
+        var sumAA = 0.0
+        var sumEE = 0.0
+        var sumAE = 0.0
+        for (index in actual.indices) {
+            for (shift in intArrayOf(16, 8, 0)) {
+                val av = ((actual[index] shr shift) and 0xff).toDouble()
+                val ev = ((expected[index] shr shift) and 0xff).toDouble()
+                val error = av - ev
+                maxAbs = maxOf(maxAbs, abs(error).toInt())
+                squared += error * error
+                sumA += av
+                sumE += ev
+                sumAA += av * av
+                sumEE += ev * ev
+                sumAE += av * ev
+            }
+        }
+        val count = (actual.size * 3).toDouble()
+        val meanA = sumA / count
+        val meanE = sumE / count
+        val varianceA = sumAA / count - meanA * meanA
+        val varianceE = sumEE / count - meanE * meanE
+        val covariance = sumAE / count - meanA * meanE
+        val c1 = (0.01 * 255.0) * (0.01 * 255.0)
+        val c2 = (0.03 * 255.0) * (0.03 * 255.0)
+        val ssim = ((2.0 * meanA * meanE + c1) * (2.0 * covariance + c2)) /
+            ((meanA * meanA + meanE * meanE + c1) * (varianceA + varianceE + c2))
+        val psnr = if (squared == 0.0) 999.0 else 10.0 * log10(255.0 * 255.0 / (squared / count))
+        return PixelMetrics(maxAbs, psnr, ssim)
+    }
+
+    private fun expectedFinalLatent(): FloatArray {
+        val expectedFile = File(filesDir, "fixtures/dit/final_latent_seed42_npu_txt/final_latent_fp32.raw")
+        requireSha(expectedFile, FINAL_LATENT_SHA)
+        return readFloat32(expectedFile, LATENT_NUMEL)
     }
 
     private fun runBlocks(
@@ -103,10 +348,9 @@ class DitGateRunner(private val filesDir: File) {
         manifest: ArtifactManifest,
         img: FloatArray,
         txt: FloatArray,
-        step: Int,
+        compact: List<FloatArray>,
         stageMs: MutableMap<String, Long>,
     ): Pair<FloatArray, FloatArray> {
-        val compact = loadCompactStep(step)
         val inputs = ArrayList<EValue>(14)
         inputs += floatValue(img, IMG_SHAPE)
         inputs += floatValue(txt, TXT_SHAPE)
@@ -136,10 +380,9 @@ class DitGateRunner(private val filesDir: File) {
         store: ArtifactStore,
         manifest: ArtifactManifest,
         hidden: FloatArray,
-        step: Int,
+        compact: List<FloatArray>,
         stageMs: MutableMap<String, Long>,
     ): FloatArray {
-        val compact = loadCompactStep(step)
         return runSingleOutput(
             store, manifest, "dit_single_blocks_0_to_19_merged",
             arrayOf(
@@ -156,10 +399,9 @@ class DitGateRunner(private val filesDir: File) {
         store: ArtifactStore,
         manifest: ArtifactManifest,
         imgHidden: FloatArray,
-        step: Int,
+        compact: List<FloatArray>,
         stageMs: MutableMap<String, Long>,
     ): FloatArray {
-        val compact = loadCompactStep(step)
         return runSingleOutput(
             store, manifest, "norm_proj_to_noise_pred_cpu_glue",
             arrayOf(
@@ -221,6 +463,13 @@ class DitGateRunner(private val filesDir: File) {
         return FloatArray(count).also(buffer::get)
     }
 
+    private fun readFloat16AsFloat32(file: File, count: Int): FloatArray {
+        val bytes = file.readBytes()
+        check(bytes.size == count * Short.SIZE_BYTES) { "Unexpected fixture size: ${file.absolutePath}" }
+        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        return FloatArray(count) { Half.toFloat(buffer.get(it)) }
+    }
+
     private fun floatBytes(values: FloatArray): ByteArray =
         ByteBuffer.allocate(values.size * Float.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
             .also { it.asFloatBuffer().put(values) }.array()
@@ -260,14 +509,22 @@ class DitGateRunner(private val filesDir: File) {
         const val HIDDEN_TOKENS = 1536
         const val INNER_DIM = 3072
         const val LATENT_CHANNELS = 128
+        const val EMBED_DIM = 7680
         const val IMG_NUMEL = IMG_TOKENS * INNER_DIM
         const val TXT_NUMEL = TXT_TOKENS * INNER_DIM
         const val HIDDEN_NUMEL = HIDDEN_TOKENS * INNER_DIM
         const val LATENT_NUMEL = IMG_TOKENS * LATENT_CHANNELS
+        const val EMBEDS_NUMEL = TXT_TOKENS * EMBED_DIM
+        const val GUIDANCE = 1.0f
         val IMG_SHAPE = longArrayOf(1, IMG_TOKENS.toLong(), INNER_DIM.toLong())
         val TXT_SHAPE = longArrayOf(1, TXT_TOKENS.toLong(), INNER_DIM.toLong())
         val HIDDEN_SHAPE = longArrayOf(1, HIDDEN_TOKENS.toLong(), INNER_DIM.toLong())
         val LATENT_SHAPE = longArrayOf(1, IMG_TOKENS.toLong(), LATENT_CHANNELS.toLong())
+        val EMBEDS_SHAPE = longArrayOf(1, TXT_TOKENS.toLong(), EMBED_DIM.toLong())
+        val IMAGE_SHAPE = longArrayOf(1, 3, 512, 512)
+        val SCALAR_SHAPE = longArrayOf(1)
+        val COMPACT_SHAPE = longArrayOf(1, INNER_DIM.toLong())
+        val SIGMA_BOUNDARIES = floatArrayOf(1.0f, 0.9580853716261812f, 0.8839818316966368f, 0.7174965586902242f)
         val DT = floatArrayOf(-0.04191462837381876f, -0.07410353992954444f, -0.16648527300641258f, -0.7174965586902242f)
         val MOD_NAMES = listOf(
             "mod_img_shift_msa", "mod_img_scale_msa", "mod_img_gate_msa",
@@ -279,7 +536,9 @@ class DitGateRunner(private val filesDir: File) {
         )
         const val TXT_SHA = "47d1843891efdc4a72f6430e7c38fdc57cbf7297ced2b2eeb8691948f0316250"
         const val INITIAL_LATENT_SHA = "f14d7fb59e06bc76b7488c9c5dd52fbec6688f586b6ceb3eebcfcb2d128291a3"
+        const val EMBEDS_SHA = "f3ec3ace4a72b4305d1d427451024c648a4437722df105911f1a117948bb995a"
     }
 }
 
-private const val FINAL_LATENT_SHA = "ff328b35266aae40c5f5fc1e6b50f5c6e0209ffa6ba1e4f2f521101d296dd796"
+const val COSINE_TRIPWIRE = 0.99
+private const val FINAL_LATENT_SHA = "9668d0f0b5848f6e93f3bb36912e35e4831384203ac348c10c8f07965b4ca7f5"

@@ -1,0 +1,65 @@
+{
+    "status": "PASS",
+    "txtCosineVsFixture": 0.9999999999999653,
+    "modsMinCosineVsFixture": 0.9999999999995065,
+    "actualFinalLatentSha256": "9bf0e518b1bcb6316cf1416c9b145b4d6411cce65da95d3049ff78692a26369e",
+    "finalLatentCosine": 0.9967554880529225,
+    "finalLatentMaxAbsError": 0.6918052732944489,
+    "bridgeMs": {
+        "context_embedder": 518,
+        "conditioning_pack": 7703
+    },
+    "steps": [
+        {
+            "step": 0,
+            "stageMs": {
+                "x_embedder": 29,
+                "blocks5": 2740,
+                "singles0_19": 8729,
+                "norm_proj": 32
+            },
+            "noisePredSha256": "039dfed45b10ab28ed8d4839f4840e359922bc0e1d45c4826c94e27bc5b580b4",
+            "latentAfterSha256": "58de85f807a2375f6e8e6c0879c3062075399bfb5952a41899b59eeba874b5ad"
+        },
+        {
+            "step": 1,
+            "stageMs": {
+                "x_embedder": 18,
+                "blocks5": 1750,
+                "singles0_19": 6399,
+                "norm_proj": 28
+            },
+            "noisePredSha256": "c9acfa753bed3fa790b83b8991fbf30089be31bbaedad584db0a088037d72cf0",
+            "latentAfterSha256": "37f988895e8677a67ef853b19c685a03f3b25dd733de15049f5a039c279d03e4"
+        },
+        {
+            "step": 2,
+            "stageMs": {
+                "x_embedder": 20,
+                "blocks5": 1776,
+                "singles0_19": 6397,
+                "norm_proj": 26
+            },
+            "noisePredSha256": "1b79c676a2890e46613fe80ef788d8f024d4943f1df611c2f0477c615010587c",
+            "latentAfterSha256": "c4b3c2bd57919e4775cdbeb73c2e819849e6cff316e883aedf81b04200a0c9b1"
+        },
+        {
+            "step": 3,
+            "stageMs": {
+                "x_embedder": 19,
+                "blocks5": 1780,
+                "singles0_19": 6391,
+                "norm_proj": 23
+            },
+            "noisePredSha256": "0c2f54ae0b135d07acce2d6f62c91564b798443f9a1e2407e981694c13bd0667",
+            "latentAfterSha256": "9bf0e518b1bcb6316cf1416c9b145b4d6411cce65da95d3049ff78692a26369e"
+        }
+    ],
+    "vaeInferenceMs": 14224,
+    "pixelPsnrDb": 41.732798096408445,
+    "pixelGlobalSsim": 0.9992727078122094,
+    "pixelMaxAbsError": 54,
+    "outputLatentPath": "/data/user/0/com.kgonia.imagegeneration/files/outputs/dit_mode_b_final_latent_fp32.raw",
+    "outputPngPath": "/data/user/0/com.kgonia.imagegeneration/files/outputs/dit_mode_b_device_decode.png",
+    "outputPngSha256": "fb3d691c977bc0b872fd8484e8981389e8727f1b3043907ca7757e5654c75282"
+}
