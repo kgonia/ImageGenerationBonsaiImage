@@ -1,0 +1,29 @@
+{
+    "status": "PASS",
+    "artifactRole": "text_encoder_split_a1",
+    "artifactSha256": "c880a20ff3263f172c81ad918b222632bc0e81d2adb4d884f734a8b03d852ed0",
+    "loadMode": "LOAD_MODE_MMAP",
+    "inputShape": [
+        1,
+        512,
+        2560
+    ],
+    "maskShape": [
+        1,
+        1,
+        512,
+        512
+    ],
+    "outputShape": [
+        1,
+        512,
+        2560
+    ],
+    "expectedCosineMin": 0.999,
+    "cosine": 1.0,
+    "maxAbsError": 0.0,
+    "rmse": 0.0,
+    "inferenceMs": 56,
+    "actualOutputPath": "/data/user/0/com.kgonia.imagegeneration/files/fixtures/s1_golden/te_split_a1_16a8w_runtime_mask_finite/actual_h6_fp32.raw",
+    "qnnVersion": "2.37.1.250807"
+}

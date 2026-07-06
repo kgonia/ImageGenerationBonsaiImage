@@ -1,0 +1,16 @@
+{
+    "status": "FAIL",
+    "prompt": "a serene mountain lake at sunset, golden light reflecting on calm water, photorealistic",
+    "stageMs": {
+        "text_encoder_split_a0": 3966,
+        "text_encoder_split_a1": 1025,
+        "text_encoder_split_a2": 1023,
+        "text_encoder_split_b": 3581,
+        "text_encoder_split_c": 2795
+    },
+    "expectedSha256": "d42645a57cc7ec739a5837b0b1f4aaedbcdfae0801b6cbf1e9c756e778dca1c6",
+    "actualSha256": "f3ec3ace4a72b4305d1d427451024c648a4437722df105911f1a117948bb995a",
+    "cosine": 0.9922025316607824,
+    "maxAbsError": 321.83203125,
+    "actualOutputPath": "/data/user/0/com.kgonia.imagegeneration/files/fixtures/prompt_embeds/serene_mountain/actual_prompt_embeds_fp16.raw"
+}

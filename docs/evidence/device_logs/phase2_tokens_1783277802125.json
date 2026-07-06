@@ -1,0 +1,21 @@
+{
+    "status": "PASS",
+    "fixtures": [
+        {
+            "name": "serene_mountain",
+            "status": "PASS",
+            "tokenCount": 29,
+            "inputIdsSha256": "ae1e9a474abb20df2ec97084281b83b975270194eb0f1eaa5b245694923637af",
+            "attentionMaskSha256": "6fffb4857a736112815d6bfea3a77cbfbf96bf0f69a1db55b8e8e7010865f4d2",
+            "additiveMaskSha256": "e0f093310b4b0233c4d139212305e92c1866606760bb2b09ac72a6d3ad7eaa0c"
+        },
+        {
+            "name": "blue_labrador",
+            "status": "PASS",
+            "tokenCount": 30,
+            "inputIdsSha256": "b2d169e2ffa28fa4ccfe2967ca902f8c07c0f14c19f692d41d144144140a8fab",
+            "attentionMaskSha256": "295b3b1239f35a0973b6e0d77f372460c90c5d4c20e2b665a780722492d3954f",
+            "additiveMaskSha256": "4e718560e44a44e389456b99104390e5e7c790e65b418e03837163e3999d6284"
+        }
+    ]
+}

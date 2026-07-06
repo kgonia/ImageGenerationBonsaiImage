@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Bonsai</string>
+    <string name="generation_channel_name">Image generation</string>
+    <string name="generation_channel_description">Progress for on-device image generation</string>
+</resources>

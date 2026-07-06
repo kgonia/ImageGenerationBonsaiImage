@@ -1,0 +1,70 @@
+{
+    "status": "FAIL",
+    "loadMode": "LOAD_MODE_MMAP",
+    "teRole": "text_encoder_split_a1",
+    "ditRole": "dit_double_blocks_0_to_4",
+    "snapshots": [
+        {
+            "marker": "S2_BASELINE",
+            "elapsedRealtimeMs": 907378136,
+            "totalPssKb": 186664,
+            "totalPrivateDirtyKb": 129584,
+            "vmRssKb": 204824,
+            "vmHwmKb": 1234292,
+            "rssAnonKb": 111132,
+            "rssFileKb": 76876,
+            "rssShmemKb": 16816,
+            "vmSwapKb": 39816
+        },
+        {
+            "marker": "S2_TE_LOADED",
+            "elapsedRealtimeMs": 907381154,
+            "totalPssKb": 200453,
+            "totalPrivateDirtyKb": 140588,
+            "vmRssKb": 218808,
+            "vmHwmKb": 1234292,
+            "rssAnonKb": 122164,
+            "rssFileKb": 79748,
+            "rssShmemKb": 16896,
+            "vmSwapKb": 39612
+        },
+        {
+            "marker": "S2_TE_DESTROYED_IMMEDIATE",
+            "elapsedRealtimeMs": 907386315,
+            "totalPssKb": 197003,
+            "totalPrivateDirtyKb": 140312,
+            "vmRssKb": 215104,
+            "vmHwmKb": 1234292,
+            "rssAnonKb": 118388,
+            "rssFileKb": 79812,
+            "rssShmemKb": 16904,
+            "vmSwapKb": 43388
+        },
+        {
+            "marker": "S2_TE_DESTROYED_SETTLED",
+            "elapsedRealtimeMs": 907391356,
+            "totalPssKb": 196456,
+            "totalPrivateDirtyKb": 140348,
+            "vmRssKb": 214672,
+            "vmHwmKb": 1234292,
+            "rssAnonKb": 118004,
+            "rssFileKb": 79764,
+            "rssShmemKb": 16904,
+            "vmSwapKb": 43772
+        },
+        {
+            "marker": "S2_DIT_LOADED",
+            "elapsedRealtimeMs": 907394908,
+            "totalPssKb": 329717,
+            "totalPrivateDirtyKb": 276188,
+            "vmRssKb": 346096,
+            "vmHwmKb": 1234292,
+            "rssAnonKb": 253680,
+            "rssFileKb": 75520,
+            "rssShmemKb": 16896,
+            "vmSwapKb": 44436
+        }
+    ],
+    "note": "Load/destroy cycle failed.",
+    "error": "kotlinx.coroutines.JobCancellationException: StandaloneCoroutine was cancelled; job=StandaloneCoroutine{Cancelling}@5ef2335\n"
+}

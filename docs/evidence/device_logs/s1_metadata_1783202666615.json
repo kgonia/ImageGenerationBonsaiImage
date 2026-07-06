@@ -1,0 +1,14 @@
+{
+    "status": "PASS",
+    "artifactRole": "text_encoder_split_a1",
+    "loadMode": "LOAD_MODE_MMAP",
+    "methods": [
+        "forward"
+    ],
+    "methodBackends": {
+        "forward": [
+            "QnnBackend"
+        ]
+    },
+    "qnnVersion": "2.37.1.250807"
+}

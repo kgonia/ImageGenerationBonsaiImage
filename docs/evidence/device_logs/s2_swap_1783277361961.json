@@ -1,0 +1,81 @@
+{
+    "status": "CAPTURED_NEEDS_ADB_ION_REVIEW",
+    "loadMode": "LOAD_MODE_MMAP",
+    "teRole": "text_encoder_split_a1",
+    "ditRole": "dit_double_blocks_0_to_4",
+    "snapshots": [
+        {
+            "marker": "S2_BASELINE",
+            "elapsedRealtimeMs": 906036224,
+            "totalPssKb": 94609,
+            "totalPrivateDirtyKb": 82200,
+            "vmRssKb": 166068,
+            "vmHwmKb": 166068,
+            "rssAnonKb": 77168,
+            "rssFileKb": 76492,
+            "rssShmemKb": 12408,
+            "vmSwapKb": 22520
+        },
+        {
+            "marker": "S2_TE_LOADED",
+            "elapsedRealtimeMs": 906038931,
+            "totalPssKb": 131993,
+            "totalPrivateDirtyKb": 106792,
+            "vmRssKb": 187524,
+            "vmHwmKb": 487400,
+            "rssAnonKb": 87404,
+            "rssFileKb": 85492,
+            "rssShmemKb": 14628,
+            "vmSwapKb": 13552
+        },
+        {
+            "marker": "S2_TE_DESTROYED_IMMEDIATE",
+            "elapsedRealtimeMs": 906044014,
+            "totalPssKb": 131746,
+            "totalPrivateDirtyKb": 106536,
+            "vmRssKb": 187640,
+            "vmHwmKb": 487400,
+            "rssAnonKb": 87000,
+            "rssFileKb": 85980,
+            "rssShmemKb": 14660,
+            "vmSwapKb": 13536
+        },
+        {
+            "marker": "S2_TE_DESTROYED_SETTLED",
+            "elapsedRealtimeMs": 906049048,
+            "totalPssKb": 131720,
+            "totalPrivateDirtyKb": 106480,
+            "vmRssKb": 187716,
+            "vmHwmKb": 487400,
+            "rssAnonKb": 86964,
+            "rssFileKb": 86076,
+            "rssShmemKb": 14676,
+            "vmSwapKb": 13532
+        },
+        {
+            "marker": "S2_DIT_LOADED",
+            "elapsedRealtimeMs": 906052397,
+            "totalPssKb": 268878,
+            "totalPrivateDirtyKb": 242884,
+            "vmRssKb": 321716,
+            "vmHwmKb": 969628,
+            "rssAnonKb": 223300,
+            "rssFileKb": 83740,
+            "rssShmemKb": 14676,
+            "vmSwapKb": 13532
+        },
+        {
+            "marker": "S2_DIT_DESTROYED_SETTLED",
+            "elapsedRealtimeMs": 906059493,
+            "totalPssKb": 268560,
+            "totalPrivateDirtyKb": 242736,
+            "vmRssKb": 321600,
+            "vmHwmKb": 969628,
+            "rssAnonKb": 223188,
+            "rssFileKb": 83736,
+            "rssShmemKb": 14676,
+            "vmSwapKb": 13532
+        }
+    ],
+    "note": "Do not declare PASS from process RSS alone; correlate markers with dumpsys meminfo and ION/DMABUF evidence."
+}

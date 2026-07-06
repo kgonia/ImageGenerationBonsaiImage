@@ -1,0 +1,9 @@
+{
+    "status": "FAIL",
+    "artifactRole": "text_encoder_split_a1",
+    "loadMode": "LOAD_MODE_MMAP",
+    "methods": [],
+    "methodBackends": {},
+    "qnnVersion": "2.37.1.250807",
+    "error": "org.pytorch.executorch.ExecutorchRuntimeException: [ExecuTorch Error 0x1] Internal error: Failed to load method: forward\n\tat org.pytorch.executorch.Module.loadMethod(Module.java:162)\n\tat com.kgonia.imagegeneration.smoke.SmokeTestRunner.runMetadataPrecheck(SmokeTestRunner.kt:68)\n\tat com.kgonia.imagegeneration.service.GenerationService$onStartCommand$1.invokeSuspend(GenerationService.kt:43)\n\tat com.kgonia.imagegeneration.service.GenerationService$onStartCommand$1.invoke(GenerationService.kt:8)\n\tat com.kgonia.imagegeneration.service.GenerationService$onStartCommand$1.invoke(GenerationService.kt:4)\n\tat com.kgonia.imagegeneration.service.GenerationService$runSmoke$1.invokeSuspend(GenerationService.kt:69)\n\tat com.kgonia.imagegeneration.service.GenerationService$runSmoke$1.invoke(GenerationService.kt:8)\n\tat com.kgonia.imagegeneration.service.GenerationService$runSmoke$1.invoke(GenerationService.kt:2)\n\tat com.kgonia.imagegeneration.service.GenerationService$launchSingle$1.invokeSuspend(GenerationService.kt:80)\n\tat kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)\n\tat kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)\n\tat kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:589)\n\tat kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:832)\n\tat kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:720)\n\tat kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:707)\n"
+}
