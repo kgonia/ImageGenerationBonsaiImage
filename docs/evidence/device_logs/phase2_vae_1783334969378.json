@@ -1,0 +1,15 @@
+{
+    "status": "PASS",
+    "outputShape": [
+        1,
+        3,
+        512,
+        512
+    ],
+    "inferenceMs": 13796,
+    "pixelMaxAbsError": 12,
+    "pixelPsnrDb": 53.53861278516255,
+    "pixelGlobalSsim": 0.9999523528224279,
+    "outputPngPath": "/data/user/0/com.kgonia.imagegeneration/files/outputs/vae_pte_gate_track2_latent_android.png",
+    "outputPngSha256": "f180c57f139b7175d47adceb762fd244fea075363f2351075b4975ce6bfca26a"
+}

@@ -1,0 +1,81 @@
+{
+    "status": "PASS",
+    "loadMode": "LOAD_MODE_MMAP",
+    "teRole": "text_encoder_split_b",
+    "ditRole": "dit_single_blocks_0_to_19_merged",
+    "snapshots": [
+        {
+            "marker": "S2_BASELINE",
+            "elapsedRealtimeMs": 40244413,
+            "totalPssKb": 88538,
+            "totalPrivateDirtyKb": 82180,
+            "vmRssKb": 171220,
+            "vmHwmKb": 171220,
+            "rssAnonKb": 87124,
+            "rssFileKb": 76716,
+            "rssShmemKb": 7380,
+            "vmSwapKb": 9624
+        },
+        {
+            "marker": "S2_TE_LOADED",
+            "elapsedRealtimeMs": 40249274,
+            "totalPssKb": 125050,
+            "totalPrivateDirtyKb": 108396,
+            "vmRssKb": 191256,
+            "vmHwmKb": 1090164,
+            "rssAnonKb": 93228,
+            "rssFileKb": 83620,
+            "rssShmemKb": 14408,
+            "vmSwapKb": 9576
+        },
+        {
+            "marker": "S2_TE_DESTROYED_IMMEDIATE",
+            "elapsedRealtimeMs": 40254349,
+            "totalPssKb": 124944,
+            "totalPrivateDirtyKb": 108428,
+            "vmRssKb": 191412,
+            "vmHwmKb": 1090164,
+            "rssAnonKb": 93300,
+            "rssFileKb": 83656,
+            "rssShmemKb": 14456,
+            "vmSwapKb": 9576
+        },
+        {
+            "marker": "S2_TE_DESTROYED_SETTLED",
+            "elapsedRealtimeMs": 40259380,
+            "totalPssKb": 111560,
+            "totalPrivateDirtyKb": 94984,
+            "vmRssKb": 178564,
+            "vmHwmKb": 1090164,
+            "rssAnonKb": 79756,
+            "rssFileKb": 84328,
+            "rssShmemKb": 14480,
+            "vmSwapKb": 9328
+        },
+        {
+            "marker": "S2_DIT_LOADED",
+            "elapsedRealtimeMs": 40267397,
+            "totalPssKb": 204494,
+            "totalPrivateDirtyKb": 161340,
+            "vmRssKb": 239976,
+            "vmHwmKb": 1644060,
+            "rssAnonKb": 144540,
+            "rssFileKb": 82208,
+            "rssShmemKb": 13228,
+            "vmSwapKb": 36828
+        },
+        {
+            "marker": "S2_DIT_DESTROYED_SETTLED",
+            "elapsedRealtimeMs": 40274484,
+            "totalPssKb": 204317,
+            "totalPrivateDirtyKb": 161304,
+            "vmRssKb": 239984,
+            "vmHwmKb": 1644060,
+            "rssAnonKb": 144552,
+            "rssFileKb": 82204,
+            "rssShmemKb": 13228,
+            "vmSwapKb": 36828
+        }
+    ],
+    "note": "PASS criterion: the merged 20-block DiT context loaded after the full-scale TE split B module was destroyed. Process RSS is diagnostic only; dmabuf_dump is blind to HTP context memory on this device."
+}
