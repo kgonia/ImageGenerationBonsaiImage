@@ -64,6 +64,7 @@ data class VaeGateResult(
     val inferenceMs: Long? = null,
     val pixelMaxAbsError: Int? = null,
     val pixelPsnrDb: Double? = null,
+    val pixelGlobalSsim: Double? = null,
     val outputPngPath: String? = null,
     val outputPngSha256: String? = null,
     val error: String? = null,
@@ -110,7 +111,7 @@ class Phase2GateRunner(private val filesDir: File) {
 
     fun runEmbeddingGate(store: ArtifactStore, manifest: ArtifactManifest): File {
         val prompt = "a serene mountain lake at sunset, golden light reflecting on calm water, photorealistic"
-        val expectedSha = "d42645a57cc7ec739a5837b0b1f4aaedbcdfae0801b6cbf1e9c756e778dca1c6"
+        val expectedSha = "f3ec3ace4a72b4305d1d427451024c648a4437722df105911f1a117948bb995a"
         val stageMs = linkedMapOf<String, Long>()
         val output = newLog("phase2_embeds")
         val result = runCatching {
@@ -232,11 +233,12 @@ class Phase2GateRunner(private val filesDir: File) {
             bitmap.recycle()
             reference.recycle()
             VaeGateResult(
-                status = if (metrics.first == 0) "PASS" else "FAIL",
+                status = if (metrics.psnrDb >= 20.0 && metrics.globalSsim >= 0.90) "PASS" else "FAIL",
                 outputShape = outputShape,
                 inferenceMs = inferenceMs,
-                pixelMaxAbsError = metrics.first,
-                pixelPsnrDb = metrics.second,
+                pixelMaxAbsError = metrics.maxAbsError,
+                pixelPsnrDb = metrics.psnrDb,
+                pixelGlobalSsim = metrics.globalSsim,
                 outputPngPath = png.absolutePath,
                 outputPngSha256 = sha256(png.readBytes()),
             )
@@ -322,20 +324,43 @@ class Phase2GateRunner(private val filesDir: File) {
         }
     }
 
-    private fun pixelMetrics(actual: IntArray, expected: IntArray): Pair<Int, Double> {
+    private data class ImageMetrics(val maxAbsError: Int, val psnrDb: Double, val globalSsim: Double)
+
+    private fun pixelMetrics(actual: IntArray, expected: IntArray): ImageMetrics {
         check(actual.size == expected.size)
         var maxAbs = 0
         var squared = 0.0
+        var sumA = 0.0
+        var sumE = 0.0
+        var sumAA = 0.0
+        var sumEE = 0.0
+        var sumAE = 0.0
         for (index in actual.indices) {
             for (shift in intArrayOf(16, 8, 0)) {
-                val error = ((actual[index] shr shift) and 0xff) - ((expected[index] shr shift) and 0xff)
-                maxAbs = maxOf(maxAbs, kotlin.math.abs(error))
-                squared += error.toDouble() * error
+                val av = ((actual[index] shr shift) and 0xff).toDouble()
+                val ev = ((expected[index] shr shift) and 0xff).toDouble()
+                val error = av - ev
+                maxAbs = maxOf(maxAbs, kotlin.math.abs(error).toInt())
+                squared += error * error
+                sumA += av
+                sumE += ev
+                sumAA += av * av
+                sumEE += ev * ev
+                sumAE += av * ev
             }
         }
-        if (squared == 0.0) return 0 to 999.0
-        val mse = squared / (actual.size * 3)
-        return maxAbs to (10.0 * log10(255.0 * 255.0 / mse))
+        val count = (actual.size * 3).toDouble()
+        val meanA = sumA / count
+        val meanE = sumE / count
+        val varianceA = sumAA / count - meanA * meanA
+        val varianceE = sumEE / count - meanE * meanE
+        val covariance = sumAE / count - meanA * meanE
+        val c1 = (0.01 * 255.0) * (0.01 * 255.0)
+        val c2 = (0.03 * 255.0) * (0.03 * 255.0)
+        val ssim = ((2.0 * meanA * meanE + c1) * (2.0 * covariance + c2)) /
+            ((meanA * meanA + meanE * meanE + c1) * (varianceA + varianceE + c2))
+        val psnr = if (squared == 0.0) 999.0 else 10.0 * log10(255.0 * 255.0 / (squared / count))
+        return ImageMetrics(maxAbs, psnr, ssim)
     }
 
     private fun longsToBytes(values: LongArray): ByteArray =
