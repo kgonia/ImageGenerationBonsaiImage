@@ -68,6 +68,30 @@ data class DitModeBResult(
     val error: String? = null,
 )
 
+@Serializable
+data class E2EResult(
+    val test: String = "PHASE2_E2E_PROMPT_TO_PNG",
+    val status: String,
+    val gate: String = "latent cosine >= $COSINE_TRIPWIRE vs npu_txt_contract golden + VAE decode PSNR >= 20 dB / global SSIM >= 0.90 vs producer decode",
+    val prompt: String? = null,
+    val embedsSha256: String? = null,
+    val embedsMatchFixture: Boolean? = null,
+    val teMs: Map<String, Long> = emptyMap(),
+    val bridgeMs: Map<String, Long> = emptyMap(),
+    val txtCosineVsFixture: Double? = null,
+    val actualFinalLatentSha256: String? = null,
+    val finalLatentCosine: Double? = null,
+    val finalLatentMaxAbsError: Double? = null,
+    val steps: List<DitStepResult> = emptyList(),
+    val vaeInferenceMs: Long? = null,
+    val pixelPsnrDb: Double? = null,
+    val pixelGlobalSsim: Double? = null,
+    val outputPngPath: String? = null,
+    val outputPngSha256: String? = null,
+    val totalMs: Long? = null,
+    val error: String? = null,
+)
+
 class DitGateRunner(private val filesDir: File) {
     private val json = Json { prettyPrint = true }
 
@@ -189,6 +213,92 @@ class DitGateRunner(private val filesDir: File) {
         }
         log.writeText(json.encodeToString(result) + "\n")
         Log.i(TAG, "DIT_MODE_B_${result.status} cosine=${result.finalLatentCosine} psnr=${result.pixelPsnrDb} log=${log.absolutePath}")
+        return log
+    }
+
+    fun runE2E(store: ArtifactStore, manifest: ArtifactManifest): File {
+        val log = newLog("phase2_e2e_prompt_png")
+        val steps = mutableListOf<DitStepResult>()
+        val teMs = linkedMapOf<String, Long>()
+        val bridgeMs = linkedMapOf<String, Long>()
+        val startedTotal = SystemClock.elapsedRealtime()
+        val result = runCatching {
+            val tokens = Qwen2Tokenizer(
+                File(filesDir, "tokenizer/vocab.json"),
+                File(filesDir, "tokenizer/merges.txt"),
+            ).encodePrompt(PROMPT)
+            val maskValue = EValue.from(Tensor.fromBlob(tokens.additiveMask, MASK_SHAPE))
+            val idsValue = EValue.from(Tensor.fromBlob(tokens.inputIds, IDS_SHAPE))
+            System.gc()
+            var hidden = runSingleOutput(store, manifest, "text_encoder_split_a0", arrayOf(idsValue, maskValue), TE_HIDDEN_SHAPE, teMs, "te_a0")
+            hidden = runSingleOutput(store, manifest, "text_encoder_split_a1", arrayOf(floatValue(hidden, TE_HIDDEN_SHAPE), maskValue), TE_HIDDEN_SHAPE, teMs, "te_a1")
+            val h9 = runSingleOutput(store, manifest, "text_encoder_split_a2", arrayOf(floatValue(hidden, TE_HIDDEN_SHAPE), maskValue), TE_HIDDEN_SHAPE, teMs, "te_a2")
+            val h18 = runSingleOutput(store, manifest, "text_encoder_split_b", arrayOf(floatValue(h9, TE_HIDDEN_SHAPE), maskValue), TE_HIDDEN_SHAPE, teMs, "te_b")
+            val h27 = runSingleOutput(store, manifest, "text_encoder_split_c", arrayOf(floatValue(h18, TE_HIDDEN_SHAPE), maskValue), TE_HIDDEN_SHAPE, teMs, "te_c")
+            val embedsFp16 = stackFp16(h9, h18, h27)
+            val embedsSha = sha256(embedsFp16)
+            Log.i(TAG, "E2E_TE_DONE embedsSha=$embedsSha")
+            System.gc()
+
+            val embeds = fp16BytesToFloat32(embedsFp16, EMBEDS_NUMEL)
+            val initialFile = File(filesDir, "fixtures/dit/initial_noise_seed42/noise_fp32.raw")
+            requireSha(initialFile, INITIAL_LATENT_SHA)
+            val latent = readFloat32(initialFile, LATENT_NUMEL)
+
+            val txt = runSingleOutput(
+                store, manifest, "prompt_embeds_to_txt_cpu_glue",
+                arrayOf(floatValue(embeds, EMBEDS_SHAPE)), TXT_SHAPE, bridgeMs, "context_embedder",
+            )
+            val txtCos = compare(txt, readFloat32(File(filesDir, "fixtures/dit_bridge/context_embedder/expected_txt_fp32.raw"), TXT_NUMEL)).first
+            System.gc()
+            val liveMods = runConditioningPack(store, manifest, bridgeMs)
+            System.gc()
+
+            runDiffusionLoop(store, manifest, txt, latent, liveMods, steps)
+
+            val actualSha = sha256(floatBytes(latent))
+            val metrics = compare(latent, expectedFinalLatent())
+            Log.i(TAG, "E2E_VAE_START")
+            val decode = decodeLatent(store, manifest, latent)
+            val expectedPng = BitmapFactory.decodeFile(
+                File(filesDir, "fixtures/dit/final_latent_seed42_npu_txt/expected_decode.png").absolutePath
+            ) ?: error("Could not decode expected_decode.png reference")
+            val expectedPixels = IntArray(512 * 512)
+            expectedPng.getPixels(expectedPixels, 0, 512, 0, 0, 512, 512)
+            expectedPng.recycle()
+            val pixel = pixelMetrics(decode.pixels, expectedPixels)
+            val png = File(filesDir, "outputs/e2e_prompt_to_png_device.png")
+            png.parentFile?.mkdirs()
+            val bitmap = Bitmap.createBitmap(decode.pixels, 512, 512, Bitmap.Config.ARGB_8888)
+            png.outputStream().use { stream -> check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) }
+            bitmap.recycle()
+
+            val latentPass = metrics.first >= COSINE_TRIPWIRE
+            val imagePass = pixel.psnrDb >= 20.0 && pixel.globalSsim >= 0.90
+            E2EResult(
+                status = if (latentPass && imagePass) "PASS" else "FAIL",
+                prompt = PROMPT,
+                embedsSha256 = embedsSha,
+                embedsMatchFixture = embedsSha == EMBEDS_SHA,
+                teMs = teMs,
+                bridgeMs = bridgeMs,
+                txtCosineVsFixture = txtCos,
+                actualFinalLatentSha256 = actualSha,
+                finalLatentCosine = metrics.first,
+                finalLatentMaxAbsError = metrics.second,
+                steps = steps,
+                vaeInferenceMs = decode.inferenceMs,
+                pixelPsnrDb = pixel.psnrDb,
+                pixelGlobalSsim = pixel.globalSsim,
+                outputPngPath = png.absolutePath,
+                outputPngSha256 = sha256(png.readBytes()),
+                totalMs = SystemClock.elapsedRealtime() - startedTotal,
+            )
+        }.getOrElse {
+            E2EResult(status = "FAIL", teMs = teMs, bridgeMs = bridgeMs, steps = steps, error = it.stackTraceToString())
+        }
+        log.writeText(json.encodeToString(result) + "\n")
+        Log.i(TAG, "E2E_${result.status} cosine=${result.finalLatentCosine} psnr=${result.pixelPsnrDb} totalMs=${result.totalMs} log=${log.absolutePath}")
         return log
     }
 
@@ -463,6 +573,27 @@ class DitGateRunner(private val filesDir: File) {
         return FloatArray(count).also(buffer::get)
     }
 
+    /** TE hidden-layer stack -> prompt_embeds fp16 LE bytes, same layout as the CLI cache. */
+    private fun stackFp16(h9: FloatArray, h18: FloatArray, h27: FloatArray): ByteArray {
+        check(h9.size == TXT_TOKENS * TE_HIDDEN_DIM && h18.size == h9.size && h27.size == h9.size)
+        val shorts = ShortArray(TXT_TOKENS * TE_HIDDEN_DIM * 3)
+        var destination = 0
+        for (token in 0 until TXT_TOKENS) {
+            val source = token * TE_HIDDEN_DIM
+            for (layer in arrayOf(h9, h18, h27)) {
+                for (index in 0 until TE_HIDDEN_DIM) shorts[destination++] = Half.toHalf(layer[source + index])
+            }
+        }
+        return ByteBuffer.allocate(shorts.size * Short.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+            .also { it.asShortBuffer().put(shorts) }.array()
+    }
+
+    private fun fp16BytesToFloat32(bytes: ByteArray, count: Int): FloatArray {
+        check(bytes.size == count * Short.SIZE_BYTES)
+        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        return FloatArray(count) { Half.toFloat(buffer.get(it)) }
+    }
+
     private fun readFloat16AsFloat32(file: File, count: Int): FloatArray {
         val bytes = file.readBytes()
         check(bytes.size == count * Short.SIZE_BYTES) { "Unexpected fixture size: ${file.absolutePath}" }
@@ -510,6 +641,8 @@ class DitGateRunner(private val filesDir: File) {
         const val INNER_DIM = 3072
         const val LATENT_CHANNELS = 128
         const val EMBED_DIM = 7680
+        const val TE_HIDDEN_DIM = 2560
+        const val PROMPT = "a serene mountain lake at sunset, golden light reflecting on calm water, photorealistic"
         const val IMG_NUMEL = IMG_TOKENS * INNER_DIM
         const val TXT_NUMEL = TXT_TOKENS * INNER_DIM
         const val HIDDEN_NUMEL = HIDDEN_TOKENS * INNER_DIM
@@ -523,6 +656,9 @@ class DitGateRunner(private val filesDir: File) {
         val EMBEDS_SHAPE = longArrayOf(1, TXT_TOKENS.toLong(), EMBED_DIM.toLong())
         val IMAGE_SHAPE = longArrayOf(1, 3, 512, 512)
         val SCALAR_SHAPE = longArrayOf(1)
+        val IDS_SHAPE = longArrayOf(1, TXT_TOKENS.toLong())
+        val MASK_SHAPE = longArrayOf(1, 1, TXT_TOKENS.toLong(), TXT_TOKENS.toLong())
+        val TE_HIDDEN_SHAPE = longArrayOf(1, TXT_TOKENS.toLong(), TE_HIDDEN_DIM.toLong())
         val COMPACT_SHAPE = longArrayOf(1, INNER_DIM.toLong())
         val SIGMA_BOUNDARIES = floatArrayOf(1.0f, 0.9580853716261812f, 0.8839818316966368f, 0.7174965586902242f)
         val DT = floatArrayOf(-0.04191462837381876f, -0.07410353992954444f, -0.16648527300641258f, -0.7174965586902242f)

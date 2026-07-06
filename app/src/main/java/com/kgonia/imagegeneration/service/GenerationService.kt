@@ -73,6 +73,10 @@ class GenerationService : Service() {
                 val log = DitGateRunner(filesDir).runModeB(store, store.loadManifest())
                 update(GenerationState(GenerationState.Phase.COMPLETE, "Phase 2 DiT Mode B captured", log.absolutePath))
             }
+            ACTION_E2E -> launchSingle("Prompt to PNG on device") {
+                val log = DitGateRunner(filesDir).runE2E(store, store.loadManifest())
+                update(GenerationState(GenerationState.Phase.COMPLETE, "Prompt-to-PNG captured", log.absolutePath))
+            }
             ACTION_CANCEL -> cancelWork()
         }
         return START_NOT_STICKY
@@ -152,6 +156,7 @@ class GenerationService : Service() {
         private const val ACTION_PHASE2_VAE = "bonsai.PHASE2_VAE"
         private const val ACTION_PHASE2_DIT_MODE_A = "bonsai.PHASE2_DIT_MODE_A"
         private const val ACTION_PHASE2_DIT_MODE_B = "bonsai.PHASE2_DIT_MODE_B"
+        private const val ACTION_E2E = "bonsai.E2E_PROMPT_PNG"
         private const val ACTION_CANCEL = "bonsai.CANCEL"
         private val _state = MutableStateFlow(GenerationState())
         val state = _state.asStateFlow()
@@ -165,6 +170,7 @@ class GenerationService : Service() {
         fun runPhase2Vae(context: Context) = start(context, ACTION_PHASE2_VAE)
         fun runPhase2DitModeA(context: Context) = start(context, ACTION_PHASE2_DIT_MODE_A)
         fun runPhase2DitModeB(context: Context) = start(context, ACTION_PHASE2_DIT_MODE_B)
+        fun runE2E(context: Context) = start(context, ACTION_E2E)
         fun cancel(context: Context) = context.startService(Intent(context, GenerationService::class.java).setAction(ACTION_CANCEL))
         private fun start(context: Context, action: String) =
             context.startForegroundService(Intent(context, GenerationService::class.java).setAction(action))

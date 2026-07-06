@@ -1,0 +1,73 @@
+{
+    "status": "PASS",
+    "prompt": "a serene mountain lake at sunset, golden light reflecting on calm water, photorealistic",
+    "embedsSha256": "f3ec3ace4a72b4305d1d427451024c648a4437722df105911f1a117948bb995a",
+    "embedsMatchFixture": true,
+    "teMs": {
+        "te_a0": 2608,
+        "te_a1": 1058,
+        "te_a2": 1045,
+        "te_b": 2723,
+        "te_c": 2653
+    },
+    "bridgeMs": {
+        "context_embedder": 600,
+        "conditioning_pack": 7855
+    },
+    "txtCosineVsFixture": 0.9999999999999653,
+    "actualFinalLatentSha256": "9bf0e518b1bcb6316cf1416c9b145b4d6411cce65da95d3049ff78692a26369e",
+    "finalLatentCosine": 0.9967554880529225,
+    "finalLatentMaxAbsError": 0.6918052732944489,
+    "steps": [
+        {
+            "step": 0,
+            "stageMs": {
+                "x_embedder": 29,
+                "blocks5": 3505,
+                "singles0_19": 9577,
+                "norm_proj": 31
+            },
+            "noisePredSha256": "039dfed45b10ab28ed8d4839f4840e359922bc0e1d45c4826c94e27bc5b580b4",
+            "latentAfterSha256": "58de85f807a2375f6e8e6c0879c3062075399bfb5952a41899b59eeba874b5ad"
+        },
+        {
+            "step": 1,
+            "stageMs": {
+                "x_embedder": 20,
+                "blocks5": 2030,
+                "singles0_19": 6504,
+                "norm_proj": 31
+            },
+            "noisePredSha256": "c9acfa753bed3fa790b83b8991fbf30089be31bbaedad584db0a088037d72cf0",
+            "latentAfterSha256": "37f988895e8677a67ef853b19c685a03f3b25dd733de15049f5a039c279d03e4"
+        },
+        {
+            "step": 2,
+            "stageMs": {
+                "x_embedder": 20,
+                "blocks5": 2058,
+                "singles0_19": 6487,
+                "norm_proj": 34
+            },
+            "noisePredSha256": "1b79c676a2890e46613fe80ef788d8f024d4943f1df611c2f0477c615010587c",
+            "latentAfterSha256": "c4b3c2bd57919e4775cdbeb73c2e819849e6cff316e883aedf81b04200a0c9b1"
+        },
+        {
+            "step": 3,
+            "stageMs": {
+                "x_embedder": 18,
+                "blocks5": 1839,
+                "singles0_19": 6395,
+                "norm_proj": 49
+            },
+            "noisePredSha256": "0c2f54ae0b135d07acce2d6f62c91564b798443f9a1e2407e981694c13bd0667",
+            "latentAfterSha256": "9bf0e518b1bcb6316cf1416c9b145b4d6411cce65da95d3049ff78692a26369e"
+        }
+    ],
+    "vaeInferenceMs": 14318,
+    "pixelPsnrDb": 41.732798096408445,
+    "pixelGlobalSsim": 0.9992727078122094,
+    "outputPngPath": "/data/user/0/com.kgonia.imagegeneration/files/outputs/e2e_prompt_to_png_device.png",
+    "outputPngSha256": "fb3d691c977bc0b872fd8484e8981389e8727f1b3043907ca7757e5654c75282",
+    "totalMs": 76781
+}

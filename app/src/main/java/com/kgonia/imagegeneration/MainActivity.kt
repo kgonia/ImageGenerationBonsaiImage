@@ -1,6 +1,7 @@
 package com.kgonia.imagegeneration
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -33,7 +34,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val requestedSmoke = intent.getStringExtra(EXTRA_SMOKE)
+        dispatchSmoke(intent)
+        setContent { ImageGenerationTheme { Scaffold(Modifier.fillMaxSize()) { SmokeScreen(Modifier.padding(it)) } } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        dispatchSmoke(intent)
+    }
+
+    private fun dispatchSmoke(intent: Intent?) {
+        val requestedSmoke = intent?.getStringExtra(EXTRA_SMOKE) ?: return
         intent.removeExtra(EXTRA_SMOKE)
         when (requestedSmoke) {
             "s1" -> GenerationService.runS1Metadata(this)
@@ -44,8 +55,8 @@ class MainActivity : ComponentActivity() {
             "vae" -> GenerationService.runPhase2Vae(this)
             "dit_a" -> GenerationService.runPhase2DitModeA(this)
             "dit_b" -> GenerationService.runPhase2DitModeB(this)
+            "e2e" -> GenerationService.runE2E(this)
         }
-        setContent { ImageGenerationTheme { Scaffold(Modifier.fillMaxSize()) { SmokeScreen(Modifier.padding(it)) } } }
     }
 }
 
@@ -103,6 +114,11 @@ private fun SmokeScreen(modifier: Modifier = Modifier) {
             enabled = state.phase in setOf(GenerationState.Phase.READY, GenerationState.Phase.COMPLETE),
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Run Phase 2 DiT Mode B") }
+        Button(
+            onClick = { GenerationService.runE2E(context) },
+            enabled = state.phase in setOf(GenerationState.Phase.READY, GenerationState.Phase.COMPLETE),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Generate (prompt to PNG on device)") }
         Button(
             onClick = { GenerationService.runS2(context) },
             enabled = state.phase in setOf(GenerationState.Phase.READY, GenerationState.Phase.COMPLETE),
